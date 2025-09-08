@@ -1,0 +1,101 @@
+ Soru 1: Performans ve Ölçeklenebilirlik Analizi
+
+ Soru 1:
+HastaIslemLog tablosu 5 yıldır kullanılıyor ve her gün yaklaşık 25.000 kayıt ekleniyor. Son zamanlarda sorgular yavaşladı.  
+- Performans düşüşünün nedenleri nelerdir?  
+- Sürdürülebilirlik için ne gibi iyileştirmeler yapılabilir?  
+- Bu tabloyu bu şekilde 5 yıl boyunca kullanmak doğru bir karar mıydı?
+
+ Yanıt: 
+Performans düşüşünün temel nedenleri şunlardır:  
+- Tablo büyüklüğü milyonlarca satıra ulaştığı için sorgular yavaşlamış olabilir.  
+- Uygun indekslerin eksikliği, sorgu süresini artırır.  
+- Diskteki veri parçalanması (fragmentation) okuma hızını düşürür.  
+- Sorguların optimize edilmemesi, özellikle tarih ve metin bazlı filtrelerde verimsizlik yaratır.
+
+İyileştirme önerilerim:  
+- Arşivleme: Eski verileri ayrı bir arşiv tablosuna taşıyarak aktif tabloyu hafifletmek.  
+- Partitioning: Veriyi yıllara veya aylara göre bölerek sorgu performansını artırmak.  
+- İndeksleme: Sık kullanılan sütunlara uygun indeksler eklemek.  
+- Bakım işlemleri: Index rebuild, reorganize ve istatistik güncellemeleri yapmak.
+
+Bu tabloyu 5 yıl boyunca bu şekilde kullanmak kısa vadede işe yarayabilir ancak uzun vadede ölçeklenebilirlik açısından risklidir. Daha iyi bir veri yönetim stratejisi gerekirdi.
+
+
+
+ Soru 2: İndeks Stratejisi ve Sorgu Optimizasyonu
+  
+Aşağıdaki sorgu sıkça kullanılıyor:  
+
+SELECT * FROM HastaKayit  
+WHERE LOWER(AdSoyad) LIKE '%ahmet%'  
+AND YEAR(KayitTarihi) = 2024
+
+
+- Bu sorgunun performans sorunları nelerdir?  
+- Nasıl optimize edilebilir?  
+- Uygulama tarafında ne gibi iyileştirmeler yapılabilir?
+
+ Yanıt:
+Performans sorunları:  
+- LOWER() ve LIKE '%...%' ifadeleri indeks kullanımını engeller.  
+- YEAR() fonksiyonu da indeksleri devre dışı bırakır.
+
+Optimizasyon önerileri:  
+- AdSoya` için Full-Text Search kullanmak.  
+- KayitTarihi için BETWEEN '2024-01-01' AND '2024-12-31' şeklinde filtreleme yapmak.  
+- AdSoyad ve KayitTarihi sütunlarına uygun indeksler eklemek.
+
+Uygulama tarafında:  
+- Arama kutusunda tam metin arama desteği sağlanabilir.  
+- Kullanıcıdan tarih aralığı alınarak daha verimli sorgular oluşturulabilir.
+
+
+ Soru 3: T-SQL Sorgu Zorlukları
+  
+Aşağıdaki görevleri yerine getirin:  
+1. Yıllık ve ürün bazlı toplam satış ve adet  
+2. Yıllık en çok satış yapan ürün  
+3. Hiç satılmayan ürünler
+
+Yanıtlar:
+
+1. Yıllık ve ürün bazlı toplam satış ve adet:
+
+SELECT 
+  YEAR(SatisTarihi) AS Yil,
+  u.UrunAdi,
+  SUM(s.Adet * u.Fiyat) AS ToplamSatisTutari,
+  SUM(s.Adet) AS ToplamAdet
+FROM Satis s
+JOIN Urun u ON s.UrunID = u.UrunID
+GROUP BY YEAR(SatisTarihi), u.UrunAdi;
+
+
+2. Yıllık en çok satış yapan ürün:
+
+WITH YillikSatis AS (
+  SELECT 
+    YEAR(SatisTarihi) AS Yil,
+    u.UrunAdi,
+    SUM(s.Adet * u.Fiyat) AS ToplamSatis
+  FROM Satis s
+  JOIN Urun u ON s.UrunID = u.UrunID
+  GROUP BY YEAR(SatisTarihi), u.UrunAdi
+)
+SELECT * FROM YillikSatis ys
+WHERE ys.ToplamSatis = (
+  SELECT MAX(ToplamSatis)
+  FROM YillikSatis ys2
+  WHERE ys2.Yil = ys.Yil
+);
+
+
+3. Hiç satılmayan ürünler:
+
+SELECT * FROM Urun
+WHERE UrunID NOT IN (
+  SELECT DISTINCT UrunID FROM Satis
+);
+
+
